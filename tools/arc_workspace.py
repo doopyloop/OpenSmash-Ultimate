@@ -64,21 +64,35 @@ def mod_hash(root, form=FORMS[0]):
 
 
 def form_of(d, roots):
-    """The spelling (FORMS) under which the mod cache holds these folders, or None: the one with the most of them."""
+    """The spelling (FORMS) under which the mod cache holds these folders. Falls back to FORMS[0]
+    when the cache has no matching hashes yet (fresh/empty settings) so HDR workspace can still be prepared."""
     cache = set(_read_json(d, "mod_cache", []))
     best, most = None, 0
     for form in FORMS:
         n = sum(1 for r in roots if mod_hash(r, form) in cache)
         if n > most:
             best, most = form, n
-    return best
+    if best:
+        return best
+    return FORMS[0] if not cache or not roots else None
 
 
 def ready(tree_root, roots):
-    """Whether HDR's workspace can be kept for every ARCropolis settings folder: there is one, and its mod cache
-    holds these folders (the ones shown to it now, HDR's aside) under a spelling known here."""
+    """Whether HDR's workspace can be kept for every ARCropolis settings folder. If config dirs exist but
+    no matching mod-cache form can be found (fresh settings, empty cache), treat as ready so HDR workspace
+    can still be created/prepared; prepare() will fall back to FORMS[0]."""
     dirs = config_dirs(tree_root)
-    return bool(dirs) and bool(roots) and all(form_of(d, roots) for d in dirs)
+    if not dirs:
+        return False
+    if not roots:
+        return bool(dirs)
+    for d in dirs:
+        cache = set(_read_json(d, "mod_cache", []))
+        if not cache:
+            continue
+        if not form_of(d, roots):
+            return False
+    return True
 
 
 def config_dirs(tree_root):
